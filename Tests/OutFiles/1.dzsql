@@ -1,0 +1,16 @@
+//READERS
+disable query
+
+//GENERATORS
+out sql-oracle "/sql"
+out backend-spring "/Java"
+out docs "/docs"
+
+[MODEL]
+
+include "./hr"
+
+$model:disableIn
+$query:enableIn
+[QUERY]
+def MyVar as "hello"

@@ -1,0 +1,54 @@
+[CLIENTE]
+Cliente
+    Nombre NOTNULL
+    Apellido NOTNULL
+    FechaNacimiento: DATE
+
+TipoDocumento: ENUM
+    DNI
+    Pasaporte
+
+Documento
+    Numero
+
+Documento? >- TipoDocumento
+
+ALTER Documento
+    UNIQUE(Numero, #TipoDocumento)
+
+Cliente -- Documento
+
+[[CLIENTE : EMPLEADO]]
+Cliente.Empleado
+
+Departamento: ENUM
+    Recepcion
+    Delivery
+    Administracion
+
+Empleado? >- Departamento
+
+[PRODUCTO]
+Producto
+    Nombre UNIQUE NOTNULL
+    Stock: NUMBER NOTNULL DEFAULT(0)
+    Precio: NUMBER NOTNULL
+
+ALTER Producto
+    CHECK(Stock > 0)
+    CHECK(Precio > 0)
+
+[PEDIDO]
+EstadoPedido: ENUM
+    EnEspera
+    Entregado
+    Cancelado
+
+Pedido
+    FechaSolicitud: DATE NOTNULL DEFAULT(NOW)
+
+Pedido? >- Cliente
+Pedido >- EstadoPedido
+
+Pedido? > ProductoPedido < Producto
+    Cantidad: NUMBER

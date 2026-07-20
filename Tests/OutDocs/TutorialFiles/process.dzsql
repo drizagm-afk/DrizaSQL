@@ -1,0 +1,160 @@
+[CLIENTE]
+Cliente
+    Nombre NOTNULL
+    Apellido NOTNULL
+    FechaNacimiento: DATE
+
+TipoDocumento: ENUM
+    DNI
+    Pasaporte
+
+Documento
+    Numero
+
+Documento? >- TipoDocumento
+
+ALTER Documento
+    UNIQUE(Numero, #TipoDocumento)
+
+Cliente -- Documento
+
+[[CLIENTE : EMPLEADO]]
+Cliente.Empleado
+
+Departamento: ENUM
+    Recepcion
+    Delivery
+    Administracion
+
+Empleado? >- Departamento
+
+[PRODUCTO]
+Producto
+    Nombre UNIQUE NOTNULL
+    Stock: NUMBER NOTNULL DEFAULT(0)
+    Precio: NUMBER NOTNULL
+
+ALTER Producto
+    CHECK(Stock > 0)
+    CHECK(Precio > 0)
+
+[PEDIDO]
+EstadoPedido: ENUM
+    EnEspera
+    Entregado
+    Cancelado
+
+Pedido
+    FechaSolicitud: DATE NOTNULL DEFAULT(NOW)
+
+Pedido? >- Cliente
+Pedido >- EstadoPedido
+
+Pedido? > ProductoPedido < Producto
+    Cantidad: NUMBER
+
+//INSERTANDO DATA
+$persist:enable
+[DATA]
+INSERT Producto
+    ("Botella de Agua", 1) #ProdAgua
+    ("Caja de Jugo", 3) #ProdJugo
+    ("Paquete de Galletas", 2) #ProdGalleta
+
+INSERT Documento
+    (71198745, DNI) #DocMartin
+    (89723456, DNI) #DocJuan
+    (12345678, Pasaporte) #DocPedro
+
+INSERT Cliente
+    ("Martín", "Guzmán", /1998-12-10/, DocMartin) #Martin
+    ("Juan", "Pérez", /2004-02-08/, DocJuan) #Juan
+    ("Pedro", "Suárez", /2001-09-21/, DocPedro) #Pedro
+
+INSERT Pedido
+    (_, Martin, EnEspera, [
+        (1, ProdAgua), 
+        (1, ProdJugo)
+    ])
+    (_, Juan, Entregado, [
+        (2, ProdJugo), 
+        (3, ProdGalleta)
+    ])
+    (_, Pedro, Cancelado, [
+        (5, ProdGalleta)
+    ])
+    (/2026-07-12/, Pedro, Entregado, [
+        (3, ProdAgua), 
+        (1, ProdGalleta)
+    ])
+
+INSERT Empleado
+    (Martin, Delivery)
+    (Juan, Delivery)
+
+INSERT Cliente
+    ("Carla", "Quispe", /2005-11-10/, (99999999, Pasaporte)).Empleado(Administracion)
+
+//CREANDO QUERIES
+$query:enable
+[QUERIES]
+RECORD ProdReserva
+    IdProducto: #Producto
+    Reserva: NUMBER
+
+QUERY ReservaPorProducto -> ProdReserva(#p, SUM(pp.Cantidad)) {
+    FROM Producto p >> ProductoPedido pp >> EstadoPedido e
+    WHERE e IS EnEspera
+}
+
+FUNC CategoriaPrecio(Precio: NUMBER) -> STRING {
+    RETURN MATCH(Precio) {
+        <2 THEN "Barato",
+        <5 THEN "Medio",
+        DEFAULT "Caro"
+    }
+}
+
+FUNC TipoCliente(c: Cliente) -> STRING {
+    IF (c IS Empleado) {
+        RETURN "Empleado"
+    } ELSE {
+        RETURN "Cliente"
+    }
+}
+
+FUNC EstadoPedidoFormateado(e: #EstadoPedido) -> STRING {
+    MATCH(e) {
+        EnEspera THEN {
+            RETURN "En Espera"
+        }, Entregado THEN {
+            RETURN "Entregado"
+        }, DEFAULT {
+            RETURN "Cancelado"
+        }
+    }
+}
+
+//CREANDO PROCESOS
+$proc:enable
+[Procesos]
+PROC ReponerStock(prod: #Producto, cantidad: NUMBER) {
+    UPDATE Producto(Stock) WHERE this IS prod {
+        (Stock + cantidad)
+    }
+}
+
+PROC LimpiarPedidos() {
+    DELETE Pedido WHERE (>> EstadoPedido) IS Cancelado AND FechaSolicitud < NOW - YEARS(1)
+}
+
+$proc:trigger(Pedido, AFTER_UPDATE, EACH)
+PROC DescontarStock(OLD, NEW) {
+    IF (EXISTS QUERY (e IS Entregado) FROM OLD >> EstadoPedido e 
+    || !EXISTS QUERY (e IS Entregado) FROM NEW >> EstadoPedido e) {
+        RETURN
+    },
+    FOR (prod IN QUERY (#p as Id, pp.Cantidad) FROM NEW >> ProductoPedido pp >> Producto p) {
+        ReponerStock(prod.Id, prod.Cantidad)
+    }
+}

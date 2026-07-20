@@ -1,0 +1,96 @@
+[CLIENTE]
+Cliente
+    Nombre NOTNULL
+    Apellido NOTNULL
+    FechaNacimiento: DATE
+
+TipoDocumento: ENUM
+    DNI
+    Pasaporte
+
+Documento
+    Numero
+
+Documento? >- TipoDocumento
+
+ALTER Documento
+    UNIQUE(Numero, #TipoDocumento)
+
+Cliente -- Documento
+
+[[CLIENTE : EMPLEADO]]
+Cliente.Empleado
+
+Departamento: ENUM
+    Recepcion
+    Delivery
+    Administracion
+
+Empleado? >- Departamento
+
+[PRODUCTO]
+Producto
+    Nombre UNIQUE NOTNULL
+    Stock: NUMBER NOTNULL DEFAULT(0)
+    Precio: NUMBER NOTNULL
+
+ALTER Producto
+    CHECK(Stock > 0)
+    CHECK(Precio > 0)
+
+[PEDIDO]
+EstadoPedido: ENUM
+    EnEspera
+    Entregado
+    Cancelado
+
+Pedido
+    FechaSolicitud: DATE NOTNULL DEFAULT(NOW)
+
+Pedido? >- Cliente
+Pedido >- EstadoPedido
+
+Pedido? > ProductoPedido < Producto
+    Cantidad: NUMBER
+
+//INSERTANDO DATA
+$persist:enable
+[DATA]
+INSERT Producto
+    ("Botella de Agua", _, 1) #ProdAgua
+    ("Caja de Jugo", _, 3) #ProdJugo
+    ("Paquete de Galletas", _, 2) #ProdGalleta
+
+INSERT Documento
+    (71198745, DNI) #DocMartin
+    (89723456, DNI) #DocJuan
+    (12345678, Pasaporte) #DocPedro
+
+INSERT Cliente
+    ("Martín", "Guzmán", /1998-12-10/, DocMartin) #Martin
+    ("Juan", "Pérez", /2004-02-08/, DocJuan) #Juan
+    ("Pedro", "Suárez", /2001-09-21/, DocPedro) #Pedro
+
+INSERT Pedido
+    (_, Martin, EnEspera, [
+        (1, ProdAgua), 
+        (1, ProdJugo)
+    ])
+    (_, Juan, Entregado, [
+        (2, ProdJugo), 
+        (3, ProdGalleta)
+    ])
+    (_, Pedro, Cancelado, [
+        (5, ProdGalleta)
+    ])
+    (/2026-07-12/, Pedro, Entregado, [
+        (3, ProdAgua), 
+        (1, ProdGalleta)
+    ])
+
+INSERT Empleado
+    (Martin, Delivery)
+    (Juan, Delivery)
+
+INSERT Cliente
+    ("Carla", "Quispe", /2005-11-10/, (99999999, Pasaporte)).Empleado(Administracion)

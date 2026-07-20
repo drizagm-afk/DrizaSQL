@@ -1,0 +1,17 @@
+//dotnet run
+//dotnet run -- main
+
+OUT SQL ORACLE "a"
+OUT BACKEND SPRING ""
+OUT FRONTEND ANGULAR "" /2001-02-28/
+
+OUT DEBUG "../Debug/.dzdiag"
+
+@hellowda
+//Hipo <hellowda:hi> Hipopotamous <hellowda:bye> Hipothesis
+[MODEL]
+INCLUDE "./model.dzsql"
+
+$query:enableIn
+[QUERIES]
+INCLUDE "./query.dzsql"

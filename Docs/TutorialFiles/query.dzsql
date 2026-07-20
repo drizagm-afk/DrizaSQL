@@ -1,0 +1,291 @@
+[CLIENTE]
+Cliente
+    Nombre NOTNULL
+    Apellido NOTNULL
+    FechaNacimiento: DATE
+
+TipoDocumento: ENUM
+    DNI
+    Pasaporte
+
+Documento
+    Numero
+
+Documento? >- TipoDocumento
+
+ALTER Documento
+    UNIQUE(Numero, #TipoDocumento)
+
+Cliente -- Documento
+
+[[CLIENTE : EMPLEADO]]
+Cliente.Empleado
+
+Departamento: ENUM
+    Recepcion
+    Delivery
+    Administracion
+
+Empleado? >- Departamento
+
+[PRODUCTO]
+Producto
+    Nombre UNIQUE NOTNULL
+    Stock: NUMBER NOTNULL DEFAULT(0)
+    Precio: NUMBER NOTNULL
+
+ALTER Producto
+    CHECK(Stock > 0)
+    CHECK(Precio > 0)
+
+[PEDIDO]
+EstadoPedido: ENUM
+    EnEspera
+    Entregado
+    Cancelado
+
+Pedido
+    FechaSolicitud: DATE NOTNULL DEFAULT(NOW)
+
+Pedido? >- Cliente
+Pedido >- EstadoPedido
+
+Pedido? > ProductoPedido < Producto
+    Cantidad: NUMBER
+
+//INSERTANDO DATA
+$persist:enable
+[DATA]
+INSERT Producto
+    ("Botella de Agua", 1) #ProdAgua
+    ("Caja de Jugo", 3) #ProdJugo
+    ("Paquete de Galletas", 2) #ProdGalleta
+
+INSERT Documento
+    (71198745, DNI) #DocMartin
+    (89723456, DNI) #DocJuan
+    (12345678, Pasaporte) #DocPedro
+
+INSERT Cliente
+    ("Martín", "Guzmán", /1998-12-10/, DocMartin) #Martin
+    ("Juan", "Pérez", /2004-02-08/, DocJuan) #Juan
+    ("Pedro", "Suárez", /2001-09-21/, DocPedro) #Pedro
+
+INSERT Pedido
+    (_, Martin, EnEspera, [
+        (1, ProdAgua), 
+        (1, ProdJugo)
+    ])
+    (_, Juan, Entregado, [
+        (2, ProdJugo), 
+        (3, ProdGalleta)
+    ])
+    (_, Pedro, Cancelado, [
+        (5, ProdGalleta)
+    ])
+    (/2026-07-12/, Pedro, Entregado, [
+        (3, ProdAgua), 
+        (1, ProdGalleta)
+    ])
+
+INSERT Empleado
+    (Martin, Delivery)
+    (Juan, Delivery)
+
+INSERT Cliente
+    ("Carla", "Quispe", /2005-11-10/, (99999999, Pasaporte)).Empleado(Administracion)
+
+//CREANDO QUERIES
+$query:enable
+[QUERIES]
+//>>>> Queries Básicas
+QUERY {
+    FROM Producto
+}
+
+//Where
+QUERY {
+    FROM Producto
+    WHERE Stock < 20
+}
+
+QUERY {
+    FROM Producto
+    WHERE Stock IN 10..20
+}
+
+QUERY {
+    FROM Producto
+    WHERE Stock IN [10, 12, 15]
+}
+
+//Order By
+QUERY {
+    FROM Producto
+    ORDER BY Precio
+}
+
+QUERY {
+    FROM Producto
+    ORDER BY Precio DESC
+}
+
+//Limit
+QUERY {
+    FROM Producto
+    ORDER BY Precio
+    LIMIT 2
+}
+
+QUERY {
+    FROM Producto
+    ORDER BY Precio
+    LIMIT 1 OFFSET 2
+}
+
+//>>>> Queries Intermedias
+//Relaciones: JOIN
+QUERY (p) {
+    FROM Pedido p >> EstadoPedido ep
+    WHERE ep IS EnEspera
+}
+
+QUERY (c, p) {
+    FROM Pedido p >> EstadoPedido ep,
+        p >> Cliente c
+    WHERE ep IS EnEspera
+}
+
+//Relaciones: LEFT JOIN
+QUERY (c, p) {
+    FROM Cliente c >> Pedido? p
+}
+
+//Herencia: JOIN
+QUERY (c.Nombre) {
+    FROM Empleado e : Cliente c
+}
+
+QUERY (Nombre) {
+    FROM Cliente
+    WHERE this IS Empleado
+}
+
+//Herencia: LEFT JOIN
+QUERY (c.Nombre, d.Nombre) {
+    FROM Cliente c : Empleado? >> Departamento d
+}
+
+//INLINE JOIN
+QUERY (c, p) {
+    FROM Cliente c >> Pedido p
+    WHERE (p >> EstadoPedido) IS EnEspera
+}
+
+//Modificador: UNIQUE
+QUERY UNIQUE (c) {
+    FROM Cliente c >> Pedido
+}
+
+//Modificador: FIRST
+QUERY FIRST {
+    FROM Producto
+    ORDER BY Precio
+}
+
+//Modificador: LAST
+QUERY LAST {
+    FROM Producto
+    ORDER BY Precio
+}
+
+//Subqueries
+QUERY {
+    FROM Producto
+    WHERE Precio > AVG(
+        QUERY (Precio) FROM Producto
+    )
+}
+
+//Unir Queries: UNION ALL
+QUERY {
+    FROM [
+        ...QUERY (c.Nombre) FROM Cliente c >> TipoDocumento d WHERE d IS DNI,
+        ...QUERY (c.Nombre) FROM Empleado e >> TipoDocumento d WHERE d IS Pasaporte
+    ]
+}
+
+//Unir Queries: UNION (UNIQUE)
+QUERY {
+    FROM UNIQUE[
+        ...QUERY (c.Nombre) FROM Cliente c >> TipoDocumento d WHERE d IS DNI,
+        ...QUERY (c.Nombre) FROM Empleado e >> TipoDocumento d WHERE d IS Pasaporte
+    ]
+}
+
+//Expresiones: IS
+QUERY {
+    FROM Producto
+    WHERE (Precio > 1 && Precio < 5) || Precio IN [7, 8, 9]
+}
+
+QUERY {
+    FROM Producto
+    WHERE Precio IS (>1 AND <5) OR IN [7, 8, 9]
+}
+
+//Expresiones: IF-ELIF-ELSE
+QUERY (p, 
+    IF (Precio < 2) "Barato"
+    ELIF (Precio < 5) "Medio"
+    ELSE "Caro"
+) {
+    FROM Producto
+}
+
+//Expresiones: MATCH
+QUERY (p, MATCH(Precio) {
+    <2 THEN "Barato",
+    <5 THEN "Medio",
+    DEFAULT "Caro"
+}) {
+    FROM Producto
+}
+
+//>>>> Queries Reusables
+RECORD ProdReserva
+    IdProducto: #Producto
+    Reserva: NUMBER
+
+QUERY ReservaPorProducto -> ProdReserva(#p, SUM(pp.Cantidad)) {
+    FROM Producto p >> ProductoPedido pp >> EstadoPedido e
+    WHERE e IS EnEspera
+}
+
+QUERY ReservaPorNombreDeProducto(nombre: STRING) -> ProdReserva(#p, SUM(pp.Cantidad)) {
+    FROM Producto p >> ProductoPedido pp >> EstadoPedido e
+    WHERE e IS EnEspera AND p.Nombre == nombre
+}
+
+QUERY ReservaPorCliente(c: Cliente[]) -> ProdReserva(#p, SUM(pp.Cantidad)) {
+    FROM c >> Pedido pe,
+        pe >> ProductoPedido pp >> Producto p,
+        pe >> EstadoPedido e
+    WHERE e IS EnEspera
+}
+
+//>>>> Queries Nativas
+NATIVE QUERY {"
+    SELECT * FROM Persona
+"}
+
+NATIVE QUERY ReservaCompleja -> ProdReserva {"
+    SELECT * FROM V_M_ReservaProducto
+"}
+
+$query:native
+NATIVE QUERY USER_TABLES -> (TABLE_NAME: STRING, TABLESPACE_NAME: STRING, STATUS: STRING)
+
+[Funciones]
+$query:native
+NATIVE FUNC NVL<T>(expr1: T, expr2: T) -> T

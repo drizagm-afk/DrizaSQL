@@ -1,0 +1,1 @@
+global using Tokens = System.Collections.Generic.List<DzSQL.Model.Token>;

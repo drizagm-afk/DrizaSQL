@@ -1,0 +1,225 @@
+$lang("ENGLISH") 
+/*
+This one is needed because the default Language Generation for Plurality and so, is in spanish
+as spanish plurality rules are easier to handle than english ones
+*/
+
+//INITIALIZING SYMBOLIZERS
+$query:init(enabled = false)
+$persist:init(enabled = false)
+$process:init(enabled = false)
+
+//INITIALIZING GENERATORS
+$sql-postgres:init("./sql")
+
+//CUSTOM TYPES
+def type FLOAT as NUMBER(10, 2)
+def type INT as NUMBER(10)
+
+[MODEL]
+[[PRODUCTS]]
+Category
+    Name: STRING(100)
+
+Category? > CategoryParent - Category?
+
+Product
+    Name: STRING(100)
+    Price: FLOAT
+    Stock: INT
+
+Product? >- Category
+
+StockHistory
+    PreviousStock: INT
+    NewStock: INT
+    ChangedAt: DATETIME
+
+StockHistory? >- Product
+
+[[ORDERS]]
+Customer
+    Name: STRING(100)
+    Email: STRING(100)
+    Active: BOOL
+
+Order
+    CreatedAt: DATETIME(D)
+    Status: STRING(20)
+
+Order? >- Customer
+
+Order? > OrderItem < Product
+    Quantity: INT
+    UnitPrice: FLOAT
+
+//Could split them in files with $include but... meh
+
+$query:enable
+//Enabling from here as I don't want to waste Compiler time for trying patterns
+
+[QUERY]
+query {
+    from Customer where Active == true
+}
+
+//GRAPH-BASED JOIN
+query (#o, c.Name, o.CreatedAt) {
+    from Order o >> Customer c
+}
+
+//AUTO GROUPBY
+query (c.Name, SUM(i.Quantity * i.UnitPrice) as Total) {
+    from Customer c >> OrderItem i
+}
+
+query (c.Name, SUM(i.Quantity * i.UnitPrice) as Total) {
+    from Customer c >> OrderItem i
+    where SUM(i.Quantity * i.UnitPrice) > 1000
+}
+
+//CTE
+$query:with //Without this, it'll work like an embedded sub select
+query OrderTotals -> (#o, SUM(i.Quantity * i.UnitPrice) as Total) {
+    from OrderItem i >> Order o
+}
+
+query {
+    from OrderTotals where Total > 500
+}
+
+/*
+RECURSIVE UNION (UNSUPPORTED BY THE ENGINE, YOU MUST DO A SQL QUERY OR USE A NATIVE DZSQL QUERY, WHICH IS KINDA THE SAME TBH...)
+
+Native Queries don't have especialied verification though, using them as Composable Queries is harder as well, 
+as you need to map the result of your native query to an a structure the Compiler can understand
+*/
+native query MyNativeQuery -> (Id: #Category, ParentId: #Category, Name: STRING(100), Level: INT) {"
+    WITH RECURSIVE CategoryTree AS (
+    SELECT Id, ParentId, Name, 0 AS Level
+    FROM Category 
+    WHERE ParentId IS NULL
+
+    UNION ALL
+
+    SELECT C.Id, C.ParentId, C.Name, T.Level + 1
+    FROM Category C 
+        JOIN CategoryTree T ON C.ParentId = T.Id
+    ) SELECT * FROM CategoryTree;
+"}
+
+//UNION
+query {
+    from DISTINCT[...query (#this, Name, "Customer" as Type) {
+        from Customer where Active
+    }, ...query (#this, Name, "Product" as Type) {
+        from Product where Stock > 0
+    }]
+}
+
+//UNION ALL
+query {
+    from [...query Customer, ...query Product]
+}
+
+//VIEW (A View Query must not have parameters)
+$sql:create
+query ProductSales -> (#p, p.Name, SUM(i.Quantity) as Sold) {
+    from Product p >> OrderItem i
+}
+
+@backend:dto
+def type ProductSalesDTO as (Product: #Product, Name: STRING(100), Sold: INT)
+
+@backend:query(Product)
+@sql:create
+query ProductSales -> ProductSalesDTO(#p, p.Name, SUM(i.Quantity) as Sold) {
+    from Product p >> OrderItem i
+}
+
+//enableIn automatically enables a Symbolizer for the current SECTION, disabling it as the section ends
+$persist:enableIn
+$process:enableIn
+
+//"$sql:create" is automatic on funcs and procs, you can disable it manually on the "$sql:init" directive config though
+[FUNCTIONS & PROCEDURES]
+//FUNCTIONS
+func CalculateOrderTotal(Order: #Order) -> FLOAT {
+    return query (SUM(Quantity * UnitPrice)) {
+        from OrderItem where (>> Order) is Order
+    }
+}
+
+QUERY LAST (i) {
+    FROM (FOR (i in 1..10) i)
+}
+
+//PROCEDURES
+proc CreateOrder(Customer: #Customer, Product: #Product, Quantity: INT) {
+    insert Order(CreatedAt, Status, #Customer)
+        (<NOW>, "Waiting", Customer) #MyOrder,
+    insert OrderItem(Quantity, UnitPrice, #Order, #Product)
+        (Quantity, <query (Price) {from Product where this is Product}>, MyOrder, Product),
+    update Product(Stock) where this is Product
+        (value - Quantity)
+}
+
+proc CancelOrder(Order: #Order) {
+    try {
+        update Order(Status) where this is Order
+            ("Cancelled"),
+        update Product(Stock)
+            (value + <query (Quantity) {from OrderItem where (>> Order) is Order}>)
+    }
+}
+
+@sql:trigger(Product, AfterUpdate, each) //This overrides the automatic "$sql:create", write it again if you want the Procedure as well
+proc ProductStockChanged(OLD, NEW) {
+    insert StockHistory(#Product, PreviousStock, NewStock, ChangedAt)
+        (#OLD, OLD.Stock, NEW.Stock, <NOW>)
+}
+
+$sql:trigger(BeforeUpdate, each)
+proc PreventNegativeStock(OLD: Product, NEW: Product) {
+    if (NEW.Stock < 0) {
+        throw "Stock cannot become negative"
+    }
+}
+
+//BACK TO QUERIES!
+[QUERY 2]
+query (#this, CalculateOrderTotal(#this)) {
+    from Order
+}
+
+query {
+    from ProductSales
+    order by Sold desc
+}
+
+query {
+    from DISTINCT[...query (#o, #c) {
+        from Order o >> Customer c
+        where CalculateOrderTotal(#o) > 1000
+    }, ...query (#o, #c) {
+        from Order o >> Customer c
+        where o.CreatedAt >= NOW - DAYS(30)
+    }]
+}
+
+//OR WITH CTEs
+$query:with
+query HighValueOrders -> (#o, #c) {
+    from Order o >> Customer c
+    where CalculateOrderTotal(#o) > 1000
+}
+
+$query:with
+query RecentOrders -> (#o, #c) {
+    from Order o >> Customer c
+    where o.CreatedAt >= NOW - DAYS(30)
+}
+
+query {
+    from DISTINCT[...query HighValueOrders, ...query RecentOrders]
+}
