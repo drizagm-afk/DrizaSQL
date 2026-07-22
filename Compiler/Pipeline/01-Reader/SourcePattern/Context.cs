@@ -78,12 +78,12 @@ public interface SourcePatternCtx
 partial class Reader : SourcePatternCtx
 {
     //>>>> IN
-    public void Init(string source)
+    private void Init()
     {
-        _source = source + " ";
         _i = 0;
     }
-    private string _source = "";
+
+    private string _source = file.Source.Content + " ";
     private int _i;
 
     //SOURCE
@@ -239,19 +239,19 @@ partial class Reader : SourcePatternCtx
     public bool TryMatch(SourcePattern pattern)
     {
         var save = Cursor;
-        var track = Diags.TrackErrors();
+        var track = Diags.StartTracker();
         try
         {
             if (!pattern(this))
             {
                 SetCursor(save);
-                Diags.EndTrack(track);
+                Diags.StopTracker(track);
                 return false;
             }
         }
         catch (AbortException) { }
 
-        Diags.EndTrack(track);
+        Diags.StopTracker(track);
         return true;
     }
     public bool TryMatch(SourcePattern[] patterns)

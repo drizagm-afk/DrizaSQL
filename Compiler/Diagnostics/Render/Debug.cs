@@ -21,15 +21,16 @@ public sealed partial class Debugger(DzProject project)
     {
         RenderProject();
 
-        foreach (var file in Project.Files)
+        foreach (var file in Project.GetFiles())
         {
             File = file;
+            FileDiags = Diags.GetFileDiags(file);
+            
             FileSource = new SourceDebugger(file.Source.Content);
 
             RenderFile();
+            RenderDocModel();
         }
-
-        RenderDocModel();
 
         //WRITE
         System.IO.File.WriteAllText(path, _stream.ToString());
@@ -38,6 +39,7 @@ public sealed partial class Debugger(DzProject project)
     //>>>> DEBUG: PROJECT
     //PROJECT
     private readonly DzProject Project = project;
+    private readonly ProjectDiags Diags = project.Diags;
 
     private void RenderProject()
     {
@@ -55,12 +57,12 @@ public sealed partial class Debugger(DzProject project)
     {
         foreach (var stage in Enum.GetValues<DiagStage>())
         {
-            if (!Project.Diags.Entries.TryGetValue(stage, out var entries))
+            if (!Diags.HasEntries(stage))
                 continue;
 
             SubHeader($"{stage.ToString().ToUpper()} DIAGNOSTICS");
 
-            foreach (var entry in entries)
+            foreach (var entry in Diags.GetEntries(stage))
             {
                 Line($"\t[{entry.Type}] {entry.Header}");
                 Message(entry);
@@ -80,6 +82,7 @@ public sealed partial class Debugger(DzProject project)
     //>>>> DEBUG: FILE
     //FILE
     private DzFile File = null!;
+    private FileDiags FileDiags = null!;
     private SourceDebugger FileSource = null!;
 
     private void RenderFile()
@@ -97,12 +100,12 @@ public sealed partial class Debugger(DzProject project)
     {
         foreach (var stage in Enum.GetValues<DiagStage>())
         {
-            if (!File.Diags.Entries.TryGetValue(stage, out var entries))
+            if (!FileDiags.HasEntries(stage))
                 continue;
 
             SubHeader($"{stage.ToString().ToUpper()} DIAGNOSTICS");
 
-            foreach (var entry in entries)
+            foreach (var entry in FileDiags.GetEntries(stage))
             {
                 Line($"\t[{entry.Type}] {Expr.If(entry.Type == DiagType.Unexpected, stage switch
                 {
@@ -142,7 +145,7 @@ public sealed partial class Debugger(DzProject project)
         SubHeader($"DOCUMENT MODEL");
 
         InitGraph();
-        RenderDocElements(Project.Document.Elements);
+        RenderDocElements(File.Document.Elements);
     }
     private void RenderDocElements(List<DocElement> elements)
     {

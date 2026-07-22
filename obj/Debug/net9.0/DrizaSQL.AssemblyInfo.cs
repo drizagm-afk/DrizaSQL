@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DrizaSQL")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0eecdb9036553bd66aa0b2f924ca6ee1cca4a4f7")]
 [assembly: System.Reflection.AssemblyProductAttribute("DrizaSQL")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DrizaSQL")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

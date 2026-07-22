@@ -89,11 +89,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\UNI\\DrizaSQL\\DrizaSQL.csproj",
+      "projectUniqueName": "C:\\Driza\\DrizaSQL\\DrizaSQL.csproj",
       "projectName": "DrizaSQL",
-      "projectPath": "C:\\UNI\\DrizaSQL\\DrizaSQL.csproj",
+      "projectPath": "C:\\Driza\\DrizaSQL\\DrizaSQL.csproj",
       "packagesPath": "C:\\Users\\DRIZA\\.nuget\\packages\\",
-      "outputPath": "C:\\UNI\\DrizaSQL\\obj\\",
+      "outputPath": "C:\\Driza\\DrizaSQL\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

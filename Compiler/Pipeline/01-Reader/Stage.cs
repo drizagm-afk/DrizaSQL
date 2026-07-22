@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using DzSQL.Diagnostics;
 using DzSQL.Model;
 using DzSQL.Project;
@@ -8,30 +7,27 @@ namespace DzSQL.Reader;
 //>>>> READER
 public static class ReaderManager
 {
-    public static Reader Reader(DzProject project)
-    => new(project);
+    public static Reader BuildReader(this DzFile file)
+    => new(file);
+    public static void Read(this DzFile file)
+    => file.BuildReader().Read();
 }
 
 //READER
-public sealed partial class Reader(DzProject project)
+public sealed partial class Reader(DzFile file)
 {
-    public readonly DzProject Project = project;
-    public DocModel Model => Project.Document;
-    public GlobalDiags GlobalDiags => Project.Diags;
+    public readonly DzFile File = file;
+    public readonly FileDiags Diags = file.Diags;
 
+    public readonly DocModel Document = file.Document;
+
+    //>>>> READ
     public void Read()
     {
-        Project.Diags.StartStage(DiagStage.Reader);
-        ReadFile(Project.Main);
-    }
-
-    //>>>> READ FILE
-    private int _sectionTab = 0;
-    private void ReadFile(string path)
-    {
-        EnterFile(path);
-        CompilerConsole.StartProcess("Reading", path);
-
+        CompilerConsole.StartProcess("Reading", Path.GetFullPath(File.Path));
+        Diags.StartStage(DiagStage.Reader);
+        
+        Init();
         while (HasNext())
         {
             //TABS
@@ -82,6 +78,7 @@ public sealed partial class Reader(DzProject project)
             if (tokens.Count == 0)
                 continue;
 
+            /*
             //NODE: INCLUDE
             try
             {
@@ -89,12 +86,12 @@ public sealed partial class Reader(DzProject project)
                     continue;
             }
             catch (AbortException) { continue; }
+            */
 
             //BUILD
-            Model.AddNode(tabs, tokens.Source(), tokens, isValid);
+            Document.AddNode(tabs, tokens.Source(), tokens, isValid);
         }
         CompilerConsole.PauseProcess("Reading");
-        ExitFile();
     }
 
     //SECTION
@@ -154,10 +151,11 @@ public sealed partial class Reader(DzProject project)
                 .AddParagraph($"Brackets must be equal in both left '{leftTab}' and right '{rightTab}' sides")
             );
 
-        Model.AddSection(_sectionTab + leftTab, source, name, !Diags.HasErrors);
+        Document.AddSection(leftTab, source, name, !Diags.HasTrackedErrors);
         return true;
     }
 
+    /*
     //NODE: INCLUDE
     private bool Include(Tokens tokens)
     {
@@ -222,4 +220,5 @@ public sealed partial class Reader(DzProject project)
         _sectionTab = sectionTab;
         return true;
     }
+    */
 }

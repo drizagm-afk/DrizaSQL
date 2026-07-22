@@ -56,7 +56,8 @@ partial class SourcePatterns
         || span.StartsWith("||")
         || span.StartsWith("==")
         || span.StartsWith("<=")
-        || span.StartsWith(">="))
+        || span.StartsWith(">=")
+        || span.StartsWith(".."))
             ctx.PushToken(TokenType.OPERATOR, 2);
         //MONO-OPERATORS
         else if (span.StartsWith('>')
@@ -402,7 +403,7 @@ partial class Reader
 
         //BUILD
         var reader = (ctx as Reader)!;
-        reader.Model.AddPragma(ctx.Slice(srt), type, header, args ?? [], !reader.Diags.HasErrors);
+        reader.Document.AddPragma(ctx.Slice(srt), type, header, args ?? [], !reader.Diags.HasTrackedErrors);
 
         return true;
     }
@@ -450,11 +451,11 @@ partial class Reader
                 ctx.Skip();
 
                 //HEADER
-                var track = reader.Diags.TrackErrors();
+                var track = reader.Diags.StartTracker();
 
                 var header = PragmaHeader(ctx);
-                bool isValid = ctx.Char == '>' && !reader.Diags.HasErrors;
-                reader.Diags.EndTrack(track);
+                bool isValid = ctx.Char == '>' && !reader.Diags.HasTrackedErrors;
+                reader.Diags.StopTracker(track);
                 ctx.Skip();
 
                 //SNAPSHOT
@@ -470,7 +471,7 @@ partial class Reader
             var content = builder.ToString();
             Slice contentSlice = new(srtContent, content.Length);
 
-            reader.Model.AddPragma(
+            reader.Document.AddPragma(
                 new(srt, srtContent + content.Length - srt), PragmaType.COMMENT, header,
                 [[new Token<string>(contentSlice, TokenType.STRING_LIT, content.Trim())]], isValid
             );

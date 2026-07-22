@@ -7,13 +7,19 @@ namespace DzSQL;
 public static class Compiler
 {
     //>>>> COMPILE
-    public static DzProject Compile(string path, string name)
+    public static DzProject Compile(string name, string path)
     {
-        DzProject project = new(path, name);
+        var project = ProjectManager.BuildProject(path, name);
+        if (!project.Diags.IsValid())
+            goto TERMINATE;
 
         ReadProject(project);
+        if (!project.Diags.IsValid())
+            goto TERMINATE;
+
         WriteProject(project);
 
+    TERMINATE:
         CompilerConsole.Terminate(success: false);
         return project;
     }
@@ -21,41 +27,14 @@ public static class Compiler
     //>>>> COMPILE: READ
     private static void ReadProject(DzProject project)
     {
-        if (!FindMain(project))
-            return;
-
-        //01-READ
-        var reader = ReaderManager.Reader(project);
-        reader.Read();
+        project.AddMainFile();
+        
+        //READ FILES
 
         CompilerConsole.EndProcess("Reading", success: project.Diags.IsStageValid(DiagStage.Reader));
+        CompilerConsole.EndProcess("Parsing", success: project.Diags.IsStageValid(DiagStage.Parser));
 
-        //02-PARSE
         //03-ANALYZE
-    }
-    private static bool FindMain(DzProject project)
-    {
-        project.Diags.StartStage(DiagStage.Load);
-
-        //FIND MAIN
-        var mainName = project.Name;
-
-        var files = Directory.EnumerateFiles(project.Path, $"{mainName}.dzsql", SearchOption.AllDirectories).ToList();
-        if (files.Count > 1)
-        {
-            project.Diags.AddError("Main File Not Found", $"Ambiguity between {string.Join(", ", files)}");
-            return false;
-        }
-        else if (files.Count == 0)
-        {
-            project.Diags.AddError("Main File Not Found", $"No '{mainName}.dzsql' file was found {(
-                $"use 'dzsql [name]' for named dzsql files".If(mainName == "")
-            )}");
-            return false;
-        }
-
-        project.Main = files[0];
-        return true;
     }
 
     //>>>> COMPILE: WRITE
@@ -66,11 +45,5 @@ public static class Compiler
 
     //>>>> DEBUG
     public static void Debug(DzProject project)
-    {
-        project.Debug(@"C:\UNI\DrizaSQL\Debug\debug.dzdiag");
-
-        /*
-        project.WriteDebugDump(@"C:\UNI\DrizaSQL\Debug\debug.dzdiag");
-        */
-    }
+    => project.Debug(@"C:\Driza\DrizaSQL\Debug\debug.dzdiag");
 }

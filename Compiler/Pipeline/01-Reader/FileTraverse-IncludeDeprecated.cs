@@ -1,3 +1,4 @@
+/*
 using DzSQL.Diagnostics;
 using DzSQL.Project;
 
@@ -32,6 +33,5 @@ partial class Reader
 
         return pastFile;
     }
-    public DzFile File = null!;
-    public Diags Diags => File.Diags;
 }
+*/

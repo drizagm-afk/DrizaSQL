@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace DzSQL.Model;
 
 //>>>> PRAGMA

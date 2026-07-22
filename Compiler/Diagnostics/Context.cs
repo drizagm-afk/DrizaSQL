@@ -2,29 +2,37 @@ using System.Runtime.ExceptionServices;
 
 namespace DzSQL.Diagnostics;
 
-//DIAGNOSTIC ENUMS
+//>>>> DIAG TYPE
 public enum DiagType
 { Unexpected, Error, Warning, Info }
+
+//>>>> DIAG STAGE
+public static class DiagStageManager
+{
+    public static readonly DiagStage[] Stages = Enum.GetValues<DiagStage>();
+
+    private static readonly int MaxStage = Stages.Cast<int>().Max();
+    public static bool[] ValidityArray()
+    {
+        var array = new bool[MaxStage];
+        Array.Fill(array, true);
+
+        return array;
+    }
+}
+
+//DIAG STAGE
 public enum DiagStage
 { Load, Reader, Parser, Analyzer, Writer }
 
-//ABORT
+//>>>> ABORT
 public sealed class AbortException : Exception
 {
-    private AbortException(string header, Action<DiagBuilder>? message)
-    {
-        Header = header;
-        Message = message;
-    }
-
-    public readonly string Header;
-    public readonly new Action<DiagBuilder>? Message;
+    private AbortException() { }
 
     public static void Abort()
-    => Abort("");
-    public static void Abort(string header, Action<DiagBuilder>? message = null)
     {
-        AbortException e = new(header, message);
+        AbortException e = new();
 
         ExceptionDispatchInfo.SetRemoteStackTrace(e, string.Empty);
         throw e;

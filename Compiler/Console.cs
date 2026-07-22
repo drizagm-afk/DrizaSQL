@@ -144,7 +144,7 @@ public static class CompilerConsole
         public string Desc = "";
         public ProcessState State = ProcessState.Running;
 
-        public int FileCount;
+        public int FileCount = 0;
         public Stopwatch Stopwatch = new();
     }
     private enum ProcessState
@@ -152,5 +152,7 @@ public static class CompilerConsole
 
     private static int _fileCount = 0;
     public static void AddFile()
-    => _fileCount++;
+    {
+        _fileCount++;
+    }
 }
